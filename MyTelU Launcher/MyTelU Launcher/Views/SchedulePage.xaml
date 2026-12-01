@@ -328,6 +328,16 @@
                             <FontIcon Glyph="&#xE712;" FontSize="16"/>
                             <Button.Flyout>
                                 <MenuFlyout Placement="Bottom">
+                                    <MenuFlyoutSubItem Text="Dates">
+                                        <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE787;"/></MenuFlyoutSubItem.Icon>
+                                        <RadioMenuFlyoutItem Text="Show dates" GroupName="ScheduleDateVisibility"
+                                                            IsChecked="{x:Bind ViewModel.ShowScheduleDates, Mode=OneWay}"
+                                                            Command="{x:Bind ViewModel.ShowDatesCommand}"/>
+                                        <RadioMenuFlyoutItem Text="Hide dates" GroupName="ScheduleDateVisibility"
+                                                            IsChecked="{x:Bind ViewModel.AreScheduleDatesHidden, Mode=OneWay}"
+                                                            Command="{x:Bind ViewModel.HideDatesCommand}"/>
+                                    </MenuFlyoutSubItem>
+                                    <MenuFlyoutSeparator/>
                                     <MenuFlyoutItem Text="Print schedule" Click="PrintSchedule_Click">
                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE749;"/></MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
@@ -446,6 +456,8 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                         <TextBlock Text="{x:Bind Day}" FontSize="13" FontWeight="Bold"/>
+                                        <TextBlock Text="{x:Bind WeekDate}" FontSize="11" Opacity="0.7"
+                                                   Visibility="{x:Bind HasWeekDate, Converter={StaticResource BoolToVisibility}}"/>
                                         <TextBlock Text="{x:Bind Time}" FontSize="11" Opacity="0.7" TextWrapping="Wrap"/>
                                         <!-- ONGOING badge -->
                                         <Border Margin="0,5,0,0" Padding="5,2" CornerRadius="4" HorizontalAlignment="Left"
@@ -521,9 +533,13 @@
                                         <StackPanel Width="224" Spacing="4" VerticalAlignment="Top">
                                             <Border Background="{ThemeResource AccentFillColorDefaultBrush}"
                                                     CornerRadius="{ThemeResource ControlCornerRadius}" Padding="8,4">
-                                                <TextBlock Text="{x:Bind Day}" FontWeight="SemiBold"
-                                                           Foreground="{ThemeResource AccentButtonForeground}"
-                                                           HorizontalAlignment="Center"/>
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <TextBlock Text="{x:Bind Day}" FontWeight="SemiBold" TextAlignment="Center"
+                                                               Foreground="{ThemeResource AccentButtonForeground}"/>
+                                                    <TextBlock Text="{x:Bind WeekDate}" FontSize="12" TextAlignment="Center"
+                                                               Foreground="{ThemeResource AccentButtonForeground}"
+                                                               Visibility="{x:Bind HasWeekDate, Converter={StaticResource BoolToVisibility}}"/>
+                                                </StackPanel>
                                             </Border>
                                             <ItemsControl ItemsSource="{x:Bind Courses}">
                                                 <ItemsControl.ItemTemplate>
@@ -608,7 +624,7 @@
                                 </ResourceDictionary>
                             </tabular:TableView.Resources>
                             <tabular:TableView.Columns>
-                                <tabular:TableViewTextColumn Header="Day" HeaderTemplate="{StaticResource ScheduleColumnHeaderTemplate}" Binding="{Binding Day}" Width="95"/>
+                                <tabular:TableViewTextColumn Header="Day" HeaderTemplate="{StaticResource ScheduleColumnHeaderTemplate}" Binding="{Binding DayDisplay}" Width="105"/>
                                 <tabular:TableViewTextColumn Header="Time" HeaderTemplate="{StaticResource ScheduleColumnHeaderTemplate}" Binding="{Binding Time}" Width="120"/>
                                 <tabular:TableViewTextColumn Header="Code" HeaderTemplate="{StaticResource ScheduleColumnHeaderTemplate}" Binding="{Binding CourseCode}" Width="110"/>
                                 <tabular:TableViewTextColumn Header="Course" HeaderTemplate="{StaticResource ScheduleColumnHeaderTemplate}" Binding="{Binding CourseName}" Width="*"/>
@@ -661,7 +677,7 @@
                                           Margin="0,0,0,10">
                         <ctControls:Segmented.ItemTemplate>
                             <DataTemplate x:DataType="models:DaySegmentItem">
-                                <TextBlock Text="{x:Bind Day}" FontSize="13" FontWeight="SemiBold"/>
+                                <TextBlock Text="{x:Bind DisplayLabel}" FontSize="13" FontWeight="SemiBold" TextAlignment="Center"/>
                             </DataTemplate>
                         </ctControls:Segmented.ItemTemplate>
                     </ctControls:Segmented>

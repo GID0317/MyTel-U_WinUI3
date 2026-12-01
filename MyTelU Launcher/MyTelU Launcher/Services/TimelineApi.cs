@@ -12,6 +12,11 @@ internal static class TimelineApi
     private const string Origin = "https://mobile.telkomuniversity.ac.id";
     internal const int MaxPostImageBytes = 5 * 1024 * 1024;
     internal const int MaxPostCharacters = 280;
+    internal static IReadOnlyList<string> ReportCategories { get; } = Array.AsReadOnly(new[]
+    {
+        "Spam", "Perkataan atau simbol kebencian", "Penindasan atau pelecehan",
+        "Scam atau penipuan", "Ketelanjangan atau Porno"
+    });
 
     internal static int CountPostCharacters(string text) => new StringInfo(text).LengthInTextElements;
 
@@ -30,7 +35,7 @@ internal static class TimelineApi
                 Number(item, "likecount"), Number(item, "commentcount"),
                 Flag(item, "pinned"), Flag(item, "likestatus"),
                 !item.TryGetProperty("commentable", out var commentable) || commentable.ValueKind != JsonValueKind.False,
-                Photo(item, "photo")));
+                Photo(item, "photo"), Text(item, "username")));
         }
         var current = page;
         var total = page;
@@ -46,7 +51,52 @@ internal static class TimelineApi
     {
         using var document = await ReadJsonAsync(http, token, $"/v2/feeds/comments/list?feedId={id.ToString(CultureInfo.InvariantCulture)}", ct);
         return ReadItems(document.RootElement).Select(item => new TimelineComment(
-            Author(item), Text(item, "comment_"), Timestamp(item), Photo(item, "profile_photo"))).ToArray();
+            Author(item), Text(item, "comment_"), Timestamp(item), Photo(item, "profile_photo"), Number(item, "comment_id"))).ToArray();
+    }
+
+    public static async Task<TimelineProfile> GetProfileAsync(HttpClient http, string token, string username, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(username) || username is "." or "..")
+            throw new ArgumentException("The author profile is unavailable.", nameof(username));
+        using var document = await ReadJsonAsync(http, token,
+            "/v2/career/profile/get/" + Uri.EscapeDataString(username), ct);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object
+            || root.TryGetProperty("success", out var success) && success.ValueKind != JsonValueKind.True
+            || !root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object
+            || string.IsNullOrWhiteSpace(Text(data, "username")))
+            throw new InvalidDataException("MyTelU did not return an author profile.");
+        string entryYear = Text(data, "angkatan");
+        if (entryYear.Length == 0 && data.TryGetProperty("angkatan", out var year)
+            && year.ValueKind == JsonValueKind.Number && year.TryGetInt32(out int number))
+            entryYear = number.ToString(CultureInfo.InvariantCulture);
+        return new(Author(data), Text(data, "username"), Photo(data, "photo"), Text(data, "role"),
+            Text(data, "prodi"), entryYear, Text(data, "about"), Text(data, "work_status"));
+    }
+
+    public static async Task ReportAsync(HttpClient http, string token, TimelineReportTarget target,
+        string category, string reason, CancellationToken ct)
+    {
+        if (target.Id <= 0) throw new ArgumentException("The report target is unavailable.", nameof(target));
+        if (!ReportCategories.Contains(category, StringComparer.Ordinal))
+            throw new ArgumentException("Choose a report category.", nameof(category));
+        ct.ThrowIfCancellationRequested();
+        using var request = new HttpRequestMessage(HttpMethod.Post, Origin + "/v2/feeds/reports/create")
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                [target.IsComment ? "commentId" : "feedId"] = target.Id.ToString(CultureInfo.InvariantCulture),
+                ["category"] = category,
+                ["reason"] = string.IsNullOrWhiteSpace(reason) ? "-" : reason
+            })
+        };
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(http.Timeout);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.Accept.ParseAdd("application/json");
+        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        if (response.StatusCode != System.Net.HttpStatusCode.OK)
+            throw new HttpRequestException("MyTelU did not confirm the report.", null, response.StatusCode);
     }
 
     public static async Task SetLikeAsync(HttpClient http, string token, int id, bool liked, CancellationToken ct)

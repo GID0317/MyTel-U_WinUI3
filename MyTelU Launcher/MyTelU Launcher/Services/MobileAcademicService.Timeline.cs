@@ -14,6 +14,9 @@ public sealed partial class MobileAcademicService
     public Task<IReadOnlyList<TimelineComment>> GetTimelineCommentsAsync(int postId, CancellationToken ct)
         => ReadTimelineAsync((token, cancellation) => TimelineApi.GetCommentsAsync(_http, token, postId, cancellation), ct);
 
+    public Task<TimelineProfile> GetTimelineProfileAsync(string username, CancellationToken ct)
+        => ReadTimelineAsync((token, cancellation) => TimelineApi.GetProfileAsync(_http, token, username, cancellation), ct);
+
     public Task<byte[]> GetTimelineImageAsync(string url, CancellationToken ct)
         => ReadTimelineAsync((token, cancellation) => TimelineApi.GetImageAsync(_http, token, url, cancellation), ct);
 
@@ -25,6 +28,9 @@ public sealed partial class MobileAcademicService
 
     internal Task CreateTimelinePostAsync(string content, TimelinePostImage? image, CancellationToken ct)
         => WriteTimelineAsync((token, cancellation) => TimelineApi.CreatePostAsync(_http, token, content, image, cancellation), ct);
+
+    internal Task ReportTimelineAsync(TimelineReportTarget target, string category, string reason, CancellationToken ct)
+        => WriteTimelineAsync((token, cancellation) => TimelineApi.ReportAsync(_http, token, target, category, reason, cancellation), ct);
 
     private async Task WriteTimelineAsync(Func<string, CancellationToken, Task> write, CancellationToken ct)
     {

@@ -58,6 +58,8 @@ public partial class OpenCommunityToolsViewModel : ObservableRecipient
     {
         var savedTools = await _localSettingsService.ReadProtectedSettingAsync<List<ToolItem>>(ToolsSettingsKey);
         var savedCommunityTools = await _localSettingsService.ReadProtectedSettingAsync<List<ToolItem>>(CommunityToolsSettingsKey);
+        var savedToolUrlsInBothGroups = new HashSet<string>(
+            (savedTools ?? []).Concat(savedCommunityTools ?? []).Select(tool => tool.Url), StringComparer.OrdinalIgnoreCase);
         var deletedTools = await _localSettingsService.ReadProtectedSettingAsync<List<string>>(DeletedToolsSettingsKey) ?? [];
         var deletedToolsSet = new HashSet<string>(deletedTools, StringComparer.OrdinalIgnoreCase);
         var hasToolChanges = false;
@@ -85,7 +87,7 @@ public partial class OpenCommunityToolsViewModel : ObservableRecipient
             for (int defIndex = 0; defIndex < DefaultTools.Count; defIndex++)
             {
                 var defTool = DefaultTools[defIndex];
-                if (!savedToolUrls.Contains(defTool.Url) && !deletedToolsSet.Contains(defTool.Url))
+                if (!savedToolUrlsInBothGroups.Contains(defTool.Url) && !deletedToolsSet.Contains(defTool.Url))
                 {
                     // Insert at correct position based on defaultTools order
                     int insertAt = 0;
@@ -107,7 +109,7 @@ public partial class OpenCommunityToolsViewModel : ObservableRecipient
             // Actually, if savedTools is null/empty, we should respect deletedTools if present (unlikely on fresh install, but possible on clear)
             foreach (var tool in DefaultTools)
             {
-                if (!deletedToolsSet.Contains(tool.Url))
+                if (!savedToolUrlsInBothGroups.Contains(tool.Url) && !deletedToolsSet.Contains(tool.Url))
                 {
                     Tools.Add(tool);
                 }
@@ -126,7 +128,7 @@ public partial class OpenCommunityToolsViewModel : ObservableRecipient
             // Check for any NEW community tools that aren't in the saved list AND haven't been deleted
             foreach (var defTool in DefaultCommunityTools)
             {
-                if (!savedCommunityToolUrls.Contains(defTool.Url) && !deletedToolsSet.Contains(defTool.Url))
+                if (!savedToolUrlsInBothGroups.Contains(defTool.Url) && !deletedToolsSet.Contains(defTool.Url))
                 {
                     CommunityTools.Add(defTool);
                     savedCommunityToolUrls.Add(defTool.Url);
@@ -138,7 +140,7 @@ public partial class OpenCommunityToolsViewModel : ObservableRecipient
         {
             foreach (var tool in DefaultCommunityTools)
             {
-                if (!deletedToolsSet.Contains(tool.Url))
+                if (!savedToolUrlsInBothGroups.Contains(tool.Url) && !deletedToolsSet.Contains(tool.Url))
                 {
                     CommunityTools.Add(tool);
                 }
@@ -190,6 +192,25 @@ public partial class OpenCommunityToolsViewModel : ObservableRecipient
         {
             collection.Move(index, index + 1);
         }
+    }
+
+    public void MoveToolToGroup(ToolItem tool, bool toCommunity, int? insertionIndex = null)
+    {
+        var source = toCommunity ? Tools : CommunityTools;
+        var target = toCommunity ? CommunityTools : Tools;
+        int sourceIndex = source.IndexOf(tool);
+        if (sourceIndex < 0) return;
+
+        // Default entries are shared templates; moving must not mutate their category.
+        var moved = new ToolItem
+        {
+            Name = tool.Name,
+            Icon = tool.Icon,
+            Url = tool.Url,
+            Category = toCommunity ? "Community" : "Tools"
+        };
+        source.RemoveAt(sourceIndex);
+        target.Insert(Math.Clamp(insertionIndex ?? target.Count, 0, target.Count), moved);
     }
 
     public async void RemoveTool(ToolItem tool, ObservableCollection<ToolItem> collection)

@@ -3,12 +3,17 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using MyTelU_Launcher.Models;
 using MyTelU_Launcher.ViewModels;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Foundation;
 
 namespace MyTelU_Launcher.Views;
 
 public sealed partial class ManageToolsDialog : ContentDialog
 {
     public OpenCommunityToolsViewModel ViewModel { get; }
+    private const string ToolDragFormat = "MyTelU.ToolDrag";
+    private ToolItem? _draggedTool;
+    private GridView? _dragSource;
 
     public ManageToolsDialog()
     {
@@ -18,6 +23,70 @@ public sealed partial class ManageToolsDialog : ContentDialog
         // Apply dynamic accent colors to fix ContentDialog button hover states
         var accentService = App.GetService<MyTelU_Launcher.Services.AccentColorService>();
         accentService?.ApplyToContentDialog(this);
+    }
+
+    private void Tools_DragItemsStarting(object sender, DragItemsStartingEventArgs e)
+    {
+        if (e.Items.Count != 1 || e.Items[0] is not ToolItem tool)
+        {
+            e.Cancel = true;
+            return;
+        }
+        _draggedTool = tool;
+        _dragSource = (GridView)sender;
+        e.Data.SetData(ToolDragFormat, true);
+        e.Data.RequestedOperation = DataPackageOperation.Move;
+    }
+
+    private void Tools_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    {
+        _draggedTool = null;
+        _dragSource = null;
+    }
+
+    private bool IsToolDrag(DragEventArgs e) => _draggedTool != null && _dragSource != null
+        && e.DataView.Contains(ToolDragFormat);
+
+    private void Tools_DragOver(object sender, DragEventArgs e)
+    {
+        if (!IsToolDrag(e))
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            e.Handled = true;
+            return;
+        }
+        if (ReferenceEquals(sender, _dragSource)) return;
+        e.AcceptedOperation = DataPackageOperation.Move;
+        e.DragUIOverride.Caption = ReferenceEquals(sender, CommunityToolsGridView) ? "Move to Community Tools" : "Move to Tools";
+        e.DragUIOverride.IsCaptionVisible = true;
+        e.Handled = true;
+    }
+
+    private void Tools_Drop(object sender, DragEventArgs e)
+    {
+        if (!IsToolDrag(e) || ReferenceEquals(sender, _dragSource)) return;
+        var target = (GridView)sender;
+        double dropY = e.GetPosition(target).Y;
+        int insertionIndex = target.Items.Count;
+        for (int i = 0; i < target.Items.Count; i++)
+        {
+            if (target.ContainerFromIndex(i) is not FrameworkElement container) continue;
+            var top = container.TransformToVisual(target).TransformPoint(new Point(0, 0)).Y;
+            if (dropY < top + container.ActualHeight / 2)
+            {
+                insertionIndex = i;
+                break;
+            }
+        }
+        ViewModel.MoveToolToGroup(_draggedTool!, ReferenceEquals(target, CommunityToolsGridView), insertionIndex);
+        e.AcceptedOperation = DataPackageOperation.Move;
+        e.Handled = true;
+    }
+
+    private void MoveGroupButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetToolFromSender(sender) is { } tool)
+            ViewModel.MoveToolToGroup(tool, ViewModel.Tools.Contains(tool));
     }
 
     private void MoveUpButton_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)

@@ -78,6 +78,10 @@
                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                         <StackPanel Spacing="8">
                             <StackPanel Spacing="8" Margin="6,4">
+                                    <Button Tag="{x:Bind}" Click="Profile_Click" Padding="0"
+                                            HorizontalAlignment="Left" HorizontalContentAlignment="Left"
+                                            Style="{StaticResource SubtleButtonStyle}" IsEnabled="{x:Bind CanViewProfile}"
+                                            ToolTipService.ToolTip="View profile" AutomationProperties.Name="View author profile">
                                     <Grid ColumnSpacing="8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
@@ -90,6 +94,7 @@
                                                    TextWrapping="Wrap" VerticalAlignment="Center"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                     </Grid>
+                                    </Button>
                                     <TextBlock helpers:HyperlinkText.Text="{x:Bind Content}" TextWrapping="Wrap" MaxLines="4"
                                                TextTrimming="CharacterEllipsis"
                                                Visibility="{x:Bind HasText, Converter={StaticResource BoolToVisibility}}"/>
@@ -127,6 +132,10 @@
                                        AutomationProperties.Name="Post image"/>
                             </Grid>
                             <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Button Tag="{x:Bind}" Click="ReportPost_Click" Style="{StaticResource SubtleButtonStyle}"
+                                        AutomationProperties.Name="Report post" ToolTipService.ToolTip="Report post">
+                                    <FontIcon Glyph="&#xE7C1;" FontSize="16"/>
+                                </Button>
                                 <ToggleButton Tag="{x:Bind}" Click="Like_Click" IsChecked="{x:Bind IsLiked, Mode=OneWay}"
                                               AutomationProperties.Name="{x:Bind LikeAction, Mode=OneWay}"
                                               ToolTipService.ToolTip="{x:Bind LikeAction, Mode=OneWay}">

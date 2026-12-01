@@ -1,12 +1,8 @@
 ﻿using System;
-using System.Net.Http;
-using System.Reflection;
 using System.Threading.Tasks;
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using MyTelU_Launcher.Contracts.Services;
-using MyTelU_Launcher.Notifications;
+using MyTelU_Launcher.Services;
 using MyTelU_Launcher.ViewModels;
 
 namespace MyTelU_Launcher.Views
@@ -71,67 +67,49 @@ namespace MyTelU_Launcher.Views
 
         private async void CheckUpdateButton_Click(object sender, RoutedEventArgs e)
         {
+            if (!CheckUpdateButton.IsEnabled) return;
+            CheckUpdateButton.IsEnabled = false;
+            UpdateCheckLabel.Visibility = Visibility.Collapsed;
+            UpdateCheckProgress.Visibility = Visibility.Visible;
+            UpdateCheckProgress.IsActive = true;
+            UpdateUptodateInfoBar.Visibility = Visibility.Collapsed;
+            UpdateReleaseButton.Visibility = Visibility.Collapsed;
             try
             {
-                System.Diagnostics.Debug.WriteLine("Starting update check from settings page...");
-                using (var client = new HttpClient())
+                var result = ShellPage.Current != null
+                    ? await ShellPage.Current.ViewModel.CheckForUpdatesAsync()
+                    : await AppUpdateService.CheckForUpdatesAsync(App.AppVersion);
+                if (!result.Succeeded)
                 {
-                    var url = "https://raw.githubusercontent.com/GID0317/MyTel-U_WinUI3/main/UpdateHelper/Versions.config";
-                    System.Diagnostics.Debug.WriteLine($"Fetching update info from: {url}");
-                    var response = await client.GetAsync(url);
-                    if (response.IsSuccessStatusCode)
-                    {
-                        var content = await response.Content.ReadAsStringAsync();
-                        string remoteVersionString = content.Trim();
-                        System.Diagnostics.Debug.WriteLine($"Remote version string: {remoteVersionString}");
-
-                        Version remoteVersion = new Version(remoteVersionString);
-
-                        Version localVersion = App.AppVersion;
-                        System.Diagnostics.Debug.WriteLine($"Local version: {localVersion}");
-                        System.Diagnostics.Debug.WriteLine($"Remote version: {remoteVersion}");
-
-                        if (remoteVersion > localVersion)
-                        {
-                            System.Diagnostics.Debug.WriteLine("A newer version is available!");
-                            // Set the ShellPage update flag so its InfoBar becomes visible.
-                            if (ShellPage.Current != null)
-                            {
-                                var dispatcherQueue = DispatcherQueue.GetForCurrentThread();
-                                if (dispatcherQueue.HasThreadAccess)
-                                {
-                                    ShellPage.Current.ViewModel.IsUpdateAvailable = true;
-                                }
-                                else
-                                {
-                                    dispatcherQueue.TryEnqueue(() =>
-                                    {
-                                        ShellPage.Current.ViewModel.IsUpdateAvailable = true;
-                                    });
-                                }
-                            }
-                        }
-                        else
-                        {
-                            System.Diagnostics.Debug.WriteLine("Already up-to-date.");
-                            // Show the up-to-date InfoBar on the SettingsPage.
-                            UpdateUptodateInfoBar.Visibility = Visibility.Visible;
-                            await Task.Delay(3000);
-                            UpdateUptodateInfoBar.Visibility = Visibility.Collapsed;
-                        }
-                    }
-                    else
-                    {
-                        System.Diagnostics.Debug.WriteLine($"Failed to fetch update file. Status code: {response.StatusCode}");
-                    }
+                    UpdateUptodateInfoBar.Severity = InfoBarSeverity.Error;
+                    UpdateUptodateInfoBar.Title = "Couldn't check for updates";
+                    UpdateUptodateInfoBar.Message = result.ErrorMessage;
                 }
+                else if (result.HasUpdate && result.LatestVersion is { } latestVersion)
+                {
+                    UpdateUptodateInfoBar.Severity = InfoBarSeverity.Informational;
+                    UpdateUptodateInfoBar.Title = "Update available";
+                    UpdateUptodateInfoBar.Message = $"MyTel-U {AppUpdateService.FormatVersion(latestVersion)} is available. Open the release to download it.";
+                    UpdateReleaseButton.NavigateUri = result.ReleaseUri;
+                    UpdateReleaseButton.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    UpdateUptodateInfoBar.Severity = result.LatestVersion == null ? InfoBarSeverity.Informational : InfoBarSeverity.Success;
+                    UpdateUptodateInfoBar.Title = result.LatestVersion == null ? "No published updates" : "You're up to date";
+                    UpdateUptodateInfoBar.Message = result.LatestVersion == null
+                        ? "No stable release has been published on GitHub yet."
+                        : $"Current version: {AppUpdateService.FormatVersion(result.CurrentVersion)}";
+                }
+                UpdateUptodateInfoBar.IsOpen = true;
+                UpdateUptodateInfoBar.Visibility = Visibility.Visible;
             }
-            catch (Exception ex)
+            finally
             {
-                System.Diagnostics.Debug.WriteLine($"Update check from settings failed: {ex.Message}");
-                // Resolve your AppNotificationService and call its ShowUpdateErrorDialog method.
-                var notificationService = App.GetService<IAppNotificationService>();
-                notificationService.ShowUpdateErrorDialog();
+                CheckUpdateButton.IsEnabled = true;
+                UpdateCheckLabel.Visibility = Visibility.Visible;
+                UpdateCheckProgress.IsActive = false;
+                UpdateCheckProgress.Visibility = Visibility.Collapsed;
             }
         }
     }

@@ -3,11 +3,14 @@ using System.ComponentModel;
 namespace MyTelU_Launcher.Models;
 
 public sealed partial class TimelinePost(int id, string author, string content, string imageUrl, string timestamp,
-    int likes, int comments, bool isPinned, bool isLiked = false, bool canComment = true, Uri? photo = null) : INotifyPropertyChanged
+    int likes, int comments, bool isPinned, bool isLiked = false, bool canComment = true, Uri? photo = null,
+    string username = "") : INotifyPropertyChanged
 {
     public int Id { get; } = id;
     public string Author { get; } = author;
     public Uri? Photo { get; } = photo;
+    public string Username { get; } = username;
+    public bool CanViewProfile => !string.IsNullOrWhiteSpace(Username);
     public string Content { get; } = content;
     public string ImageUrl { get; } = imageUrl;
     public string Timestamp { get; } = timestamp;
@@ -45,7 +48,15 @@ public sealed partial class TimelinePost(int id, string author, string content, 
     public override string ToString() => Author;
 }
 
-public sealed record TimelineComment(string Author, string Content, string Timestamp, Uri? Photo = null);
+public sealed record TimelineComment(string Author, string Content, string Timestamp, Uri? Photo = null, int Id = 0)
+{
+    public bool CanReport => Id > 0;
+}
+
+public sealed record TimelineReportTarget(int Id, bool IsComment);
+
+public sealed record TimelineProfile(string FullName, string Username, Uri? Photo, string Role,
+    string Program, string EntryYear, string About, string WorkStatus);
 
 public sealed record TimelinePageResult(IReadOnlyList<TimelinePost> Posts, int CurrentPage, int TotalPages);
 

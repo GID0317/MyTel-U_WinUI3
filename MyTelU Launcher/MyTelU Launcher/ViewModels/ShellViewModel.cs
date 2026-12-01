@@ -1,6 +1,5 @@
 ﻿using System;
 using System.IO;
-using System.Net.Http;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
@@ -11,9 +10,7 @@ using MyTelU_Launcher.Contracts.Services;
 using MyTelU_Launcher.Helpers;
 using MyTelU_Launcher.Services;
 using MyTelU_Launcher.Views;
-using Windows.Networking.Connectivity;
 using Windows.Storage;
-using System.Text.Json;
 
 namespace MyTelU_Launcher.ViewModels
 {
@@ -31,6 +28,12 @@ namespace MyTelU_Launcher.ViewModels
         // By default, no update is available (InfoBar collapsed).
 [ObservableProperty]
         public partial bool IsUpdateAvailable { get; set; }
+
+        [ObservableProperty]
+        public partial string UpdateMessage { get; set; } = string.Empty;
+
+        public Uri UpdateReleaseUri { get; private set; } = AppUpdateService.ReleasesUri;
+        private Task<AppUpdateResult>? _updateCheck;
 
         private readonly ILocalSettingsService _localSettingsService;
         private readonly AccentColorService _accentColorService;
@@ -74,8 +77,6 @@ namespace MyTelU_Launcher.ViewModels
 
             LoadBackgroundImageAsync();
 
-            // Perform emergency update check at startup.
-            _ = CheckEmergencyUpdateAsync();
         }
 
         private void OnNavigated(object sender, NavigationEventArgs e)
@@ -232,132 +233,23 @@ namespace MyTelU_Launcher.ViewModels
             }
         }
 
-        /// <summary>
-        /// Checks for updates by comparing the remote version against the local version.
-        /// </summary>
-        public async Task CheckForUpdatesAsync()
+        public Task<AppUpdateResult> CheckForUpdatesAsync()
         {
-            try
-            {
-                using (var client = new HttpClient())
-                {
-                    // URL of the file containing the latest version string.
-                    var url = "https://raw.githubusercontent.com/GID0317/MyTel-U_WinUI3/main/UpdateHelper/Versions.config";
-                    var response = await client.GetAsync(url);
-                    if (response.IsSuccessStatusCode)
-                    {
-                        var content = await response.Content.ReadAsStringAsync();
-                        string remoteVersionString = content.Trim();
-                        if (!string.IsNullOrEmpty(remoteVersionString))
-                        {
-                            Version remoteVersion = new Version(remoteVersionString);
-                            Version localVersion = App.AppVersion;
-
-                            if (remoteVersion > localVersion)
-                            {
-                                // Delay and re-check to avoid transient errors.
-                                await Task.Delay(2000);
-                                var response2 = await client.GetAsync(url);
-                                if (response2.IsSuccessStatusCode)
-                                {
-                                    var content2 = await response2.Content.ReadAsStringAsync();
-                                    string remoteVersionString2 = content2.Trim();
-                                    if (!string.IsNullOrEmpty(remoteVersionString2))
-                                    {
-                                        Version remoteVersion2 = new Version(remoteVersionString2);
-                                        if (remoteVersion2 > localVersion)
-                                        {
-                                            UpdateInfoBarVisibility(true);
-                                            return;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Update check failed: {ex.Message}");
-            }
-
-            UpdateInfoBarVisibility(false);
+            if (_updateCheck is { IsCompleted: false }) return _updateCheck;
+            return _updateCheck = CheckForUpdatesCoreAsync();
         }
 
-        /// <summary>
-        /// Checks the remote emergency update flag and, if enabled, performs the update check.
-        /// </summary>
-        private async Task CheckEmergencyUpdateAsync()
+        private async Task<AppUpdateResult> CheckForUpdatesCoreAsync()
         {
-            bool emergencyUpdateEnabled = await GetRemoteEmergencyUpdateFlagAsync();
-            if (emergencyUpdateEnabled)
+            var result = await AppUpdateService.CheckForUpdatesAsync(App.AppVersion);
+            if (result.Succeeded)
             {
-                await CheckForUpdatesAsync();
+                UpdateReleaseUri = result.ReleaseUri;
+                UpdateMessage = result.LatestVersion == null ? string.Empty
+                    : $"MyTel-U {AppUpdateService.FormatVersion(result.LatestVersion)} is available.";
+                IsUpdateAvailable = result.HasUpdate;
             }
-            else
-            {
-                System.Diagnostics.Debug.WriteLine("Remote emergency auto-update is disabled; skipping update check.");
-            }
-        }
-
-        /// <summary>
-        /// Retrieves the emergency update flag from the remote HotUpdates.json file.
-        /// </summary>
-        private async Task<bool> GetRemoteEmergencyUpdateFlagAsync()
-        {
-            try
-            {
-                using (var client = new HttpClient())
-                {
-                    // GitHub URL for HotUpdates.json.
-                    var configUrl = "https://raw.githubusercontent.com/GID0317/MyTel-U_WinUI3/refs/heads/main/UpdateHelper/HotUpdates.json";
-                    var response = await client.GetAsync(configUrl);
-                    if (response.IsSuccessStatusCode)
-                    {
-                        var json = await response.Content.ReadAsStringAsync();
-                        using (var doc = JsonDocument.Parse(json))
-                        {
-                            if (doc.RootElement.TryGetProperty("EmergencyAutoUpdateEnabled", out var prop) &&
-                                prop.ValueKind == JsonValueKind.True)
-                            {
-                                return true;
-                            }
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Failed to fetch remote config: {ex.Message}");
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// Updates the UI-bound IsUpdateAvailable property on the UI thread.
-        /// </summary>
-        private void UpdateInfoBarVisibility(bool available)
-        {
-            var dispatcherQueue = DispatcherQueue.GetForCurrentThread();
-            if (dispatcherQueue.HasThreadAccess)
-            {
-                IsUpdateAvailable = available;
-            }
-            else
-            {
-                dispatcherQueue.TryEnqueue(() =>
-                {
-                    IsUpdateAvailable = available;
-                });
-            }
-        }
-
-        private bool IsInternetAvailable()
-        {
-            var profile = NetworkInformation.GetInternetConnectionProfile();
-            return (profile != null &&
-                    profile.GetNetworkConnectivityLevel() == NetworkConnectivityLevel.InternetAccess);
+            return result;
         }
     }
 }

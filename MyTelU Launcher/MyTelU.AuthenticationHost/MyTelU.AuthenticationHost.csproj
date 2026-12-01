@@ -1,13 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <Platforms>x64;ARM64</Platforms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <SelfContained>true</SelfContained>
     <PublishAot>false</PublishAot>
-    <PublishTrimmed>false</PublishTrimmed>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <PublishSingleFile>false</PublishSingleFile>
     <PlaywrightPlatform>win-x64</PlaywrightPlatform>
   </PropertyGroup>
@@ -15,9 +17,10 @@
     <PackageReference Include="CommunityToolkit.Mvvm"/>
     <PackageReference Include="Microsoft.Playwright"/>
     <PackageReference Include="System.Security.Cryptography.ProtectedData"/>
-    <ProjectReference Include="..\MyTelU Launcher.Core\MyTelU Launcher.Core.csproj"/>
+    <TrimmerRootAssembly Include="Microsoft.Playwright" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\MyTelU Launcher.Core\Helpers\Json.cs" Link="Json.cs"/>
     <Compile Include="..\MyTelU Launcher\Services\BrowserLoginService.cs" Link="BrowserLoginService.cs"/>
     <Compile Include="..\MyTelU Launcher\Services\AppDataStore.cs" Link="AppDataStore.cs"/>
     <Compile Include="..\MyTelU Launcher\Services\CookieStore.cs" Link="CookieStore.cs"/>

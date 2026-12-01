@@ -34,7 +34,7 @@ var handler = new FixtureHandler((request, _) =>
     return Task.FromResult(request.RequestUri!.PathAndQuery switch
     {
         "/v2/feeds/list?currentPage=2" => Reply("""
-            {"success":true,"data":[{"id":42,"fullname":"Example student","content":"Example post",
+            {"success":true,"data":[{"id":42,"fullname":"Example student","username":"example.student","content":"Example post",
               "photo":"https://images.telkomuniversity.ac.id/example.jpg",
               "image":"https://mobile.telkomuniversity.ac.id/v2/file-management/get-by-id?id=example",
               "created_at":"2026-11-11T01:30:00Z","likecount":3,"commentcount":1,"pinned":true,"likestatus":1,"commentable":false}],
@@ -248,7 +248,102 @@ foreach (var (text, expected) in new (string, string[])[]
     Check(parts.Where(p => p.Link != null).Select(p => p.Text).SequenceEqual(expected), "Web links are detected without unsafe schemes or trailing punctuation");
 }
 
-Console.WriteLine($"Verified {checks} Timeline checks with no live network requests.");
+var reportHandler = new FixtureHandler(async (request, ct) =>
+{
+    Check(request.Method == HttpMethod.Post && request.RequestUri!.AbsoluteUri == Host + "/v2/feeds/reports/create",
+        "Reports use the verified POST route");
+    Check(request.Headers.Authorization is { Scheme: "Bearer", Parameter: Token }, "Reports use the existing account token");
+    Check(request.Content!.Headers.ContentType!.MediaType == "application/x-www-form-urlencoded", "Report bodies are form encoded");
+    var fields = (await request.Content.ReadAsStringAsync(ct)).Split('&').Select(part => part.Split('=', 2))
+        .ToDictionary(p => Uri.UnescapeDataString(p[0].Replace('+', ' ')), p => Uri.UnescapeDataString(p[1].Replace('+', ' ')));
+    Check(fields.Count == 3 && fields.ContainsKey("category") && fields.ContainsKey("reason"), "Report has exactly the three verified fields");
+    Check(fields["category"] == "Spam", "Report category preserves the original API string");
+    Check(fields.ContainsKey("feedId") != fields.ContainsKey("commentId"), "A report never mixes post and comment IDs");
+    Check(fields.ContainsKey("feedId") ? fields["feedId"] == "42" && fields["reason"] == "-"
+        : fields["commentId"] == "81" && fields["reason"] == "Example & details + more", "Report target and reason encode correctly");
+    return Reply("");
+});
+using var reportHttp = new HttpClient(reportHandler);
+await TimelineApi.ReportAsync(reportHttp, Token, new(42, false), "Spam", "", default);
+await TimelineApi.ReportAsync(reportHttp, Token, new(81, true), "Spam", "Example & details + more", default);
+Check(reportHandler.Count == 2, "HTTP 200 with an empty body confirms reports without JSON parsing");
+await Reject<ArgumentException>(() => TimelineApi.ReportAsync(reportHttp, Token, new(0, false), "Spam", "", default), "Invalid report IDs are rejected before dispatch");
+await Reject<ArgumentException>(() => TimelineApi.ReportAsync(reportHttp, Token, new(42, false), "Other", "", default), "Unverified report categories are rejected before dispatch");
+using (var cancelledReport = new CancellationTokenSource())
+{
+    cancelledReport.Cancel();
+    await Reject<OperationCanceledException>(() => TimelineApi.ReportAsync(reportHttp, Token, new(42, false), "Spam", "", cancelledReport.Token), "Cancelled reports are not sent");
+}
+Check(reportHandler.Count == 2, "Invalid or cancelled reports make no HTTP calls");
+foreach (var code in new[] { HttpStatusCode.Created, HttpStatusCode.NoContent, HttpStatusCode.Unauthorized, HttpStatusCode.BadRequest, HttpStatusCode.InternalServerError })
+{
+    var failure = new FixtureHandler((_, _) => Task.FromResult(new HttpResponseMessage(code)));
+    using var failedHttp = new HttpClient(failure);
+    await Reject<HttpRequestException>(() => TimelineApi.ReportAsync(failedHttp, Token, new(42, false), "Spam", "", default), $"Report HTTP {(int)code} is not presented as success");
+    Check(failure.Count == 1, "A failed report is never automatically retried");
+}
+var idHandler = new FixtureHandler((_, _) => Task.FromResult(Reply("""
+    {"success":true,"data":[{"comment_id":81,"comment_":"Example","fullname":"Example"},{"id":42,"comment_":"No comment ID"}]}
+    """)));
+using var idHttp = new HttpClient(idHandler);
+var identifiedComments = await TimelineApi.GetCommentsAsync(idHttp, Token, 42, default);
+Check(identifiedComments[0] is { Id: 81, CanReport: true }, "Comment reports retain the verified comment_id field");
+Check(!identifiedComments[1].CanReport, "A generic id is never substituted for a missing comment_id");
+Check(TimelineApi.ReportCategories.Count == 5 && TimelineApi.ReportCategories[4] == "Ketelanjangan atau Porno", "Only the five APK report categories are offered");
+
+Check(post.Username == "example.student" && post.CanViewProfile, "Feed retains the verified author username for profiles");
+Check(!new TimelinePost(1, "Example", "", "", "", 0, 0, false).CanViewProfile, "Missing usernames do not expose a nonfunctional profile action");
+var profileHandler = new FixtureHandler((request, _) =>
+{
+    Check(request.Method == HttpMethod.Get && request.RequestUri!.AbsoluteUri == Host + "/v2/career/profile/get/example.student",
+        "Profiles use the verified read-only career route with the author username");
+    Check(request.Headers.Authorization is { Scheme: "Bearer", Parameter: Token }, "Profiles reuse the MyTelU bearer token");
+    return Task.FromResult(Reply("""
+        {"data":{"username":"example.student","fullname":"Example student","photo":"https://images.telkomuniversity.ac.id/example.jpg",
+         "role":"mahasiswa","prodi":"Example program","angkatan":2023,"about":"Example biography","work_status":"Student",
+         "email":"private@example.test","phone":"private","birthdate":"private"}}
+        """));
+});
+using var profileHttp = new HttpClient(profileHandler);
+var profile = await TimelineApi.GetProfileAsync(profileHttp, Token, "example.student", default);
+Check(profile.FullName == "Example student" && profile.Username == "example.student" && profile.Program == "Example program"
+    && profile.EntryYear == "2023" && profile.About == "Example biography" && profile.WorkStatus == "Student", "Profile parses the verified display fields");
+Check(profile.Photo?.Host == "images.telkomuniversity.ac.id", "Profile avatar uses an approved university image origin");
+Check(typeof(TimelineProfile).GetProperties().All(p => p.Name is not ("Email" or "Phone" or "Birthdate")), "Profile model does not retain private contact or birth data");
+foreach (string invalidName in new[] { "", " ", ".", ".." })
+    await Reject<ArgumentException>(() => TimelineApi.GetProfileAsync(profileHttp, Token, invalidName, default), "Unavailable profile identifiers make no request");
+Check(profileHandler.Count == 1, "Invalid profile identifiers are rejected before dispatch");
+foreach (string body in new[] { "{}", "{\"data\":null}", "{\"success\":false,\"data\":{\"username\":\"example\"}}", "{\"data\":[]}", "{\"data\":{}}" })
+{
+    using var malformedHttp = new HttpClient(new FixtureHandler((_, _) => Task.FromResult(Reply(body))));
+    await Reject<InvalidDataException>(() => TimelineApi.GetProfileAsync(malformedHttp, Token, "example", default), "Malformed or unsuccessful profile is not shown as loaded");
+}
+foreach (string yearJson in new[] { "null", "\"2021\"", "{}" })
+{
+    using var optionalHttp = new HttpClient(new FixtureHandler((_, _) => Task.FromResult(Reply(
+        "{\"data\":{\"username\":\"example\",\"angkatan\":" + yearJson + ",\"photo\":\"https://images.telkomuniversity.ac.id.evil.test/photo.jpg\"}}"))));
+    var optional = await TimelineApi.GetProfileAsync(optionalHttp, Token, "example", default);
+    Check(optional.EntryYear == (yearJson == "\"2021\"" ? "2021" : "") && optional.Photo == null, "Optional profile fields and untrusted avatar URLs are handled safely");
+}
+using (var escapedHttp = new HttpClient(new FixtureHandler((request, _) =>
+{
+    Check(request.RequestUri!.AbsoluteUri == Host + "/v2/career/profile/get/example%2Fname%3Fother%3Dvalue", "Username cannot inject a path or query parameter");
+    return Task.FromResult(Reply("{\"data\":{\"username\":\"example\"}}"));
+})))
+    await TimelineApi.GetProfileAsync(escapedHttp, Token, "example/name?other=value", default);
+
+Console.WriteLine("Schedule date checks:");
+foreach (var today in new[] { new DateOnly(2026, 12, 1), new DateOnly(2027, 1, 3), new DateOnly(2024, 3, 1) })
+{
+    var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+    for (int day = 0; day < 7; day++)
+        Check(ScheduleWeekDates.ForDay(day, today, true) == monday.AddDays(day), "Current-week dates work across month, year and leap-day boundaries");
+    Check(ScheduleWeekDates.ForDay(0, today, false) == null, "Historical semesters never get this week's dates");
+}
+Check(ScheduleWeekDates.ForDay(-1, new(2026, 12, 1), true) == null && ScheduleWeekDates.ForDay(7, new(2026, 12, 1), true) == null,
+    "Unknown weekdays do not acquire fabricated dates");
+
+Console.WriteLine($"Verified {checks} Timeline and schedule-date checks with no live network requests.");
 
 sealed class FixtureHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
 {

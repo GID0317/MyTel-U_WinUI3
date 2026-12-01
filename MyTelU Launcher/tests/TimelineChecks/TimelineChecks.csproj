@@ -10,5 +10,6 @@
     <Compile Include="..\..\MyTelU Launcher\Models\TimelineModels.cs" Link="TimelineModels.cs" />
     <Compile Include="..\..\MyTelU Launcher\Helpers\TimelineShareData.cs" Link="TimelineShareData.cs" />
     <Compile Include="..\..\MyTelU Launcher\Helpers\WebLinkParser.cs" Link="WebLinkParser.cs" />
+    <Compile Include="..\..\MyTelU Launcher\Helpers\ScheduleWeekDates.cs" Link="ScheduleWeekDates.cs" />
   </ItemGroup>
 </Project>

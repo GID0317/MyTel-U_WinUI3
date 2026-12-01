@@ -74,7 +74,45 @@ public sealed partial class TimelinePage : Page
             var dialog = new TimelinePostDialog(post, ViewModel.ToggleLikeAsync) { XamlRoot = XamlRoot };
             App.GetService<AccentColorService>().ApplyToContentDialog(dialog);
             await dialog.ShowAsync();
+            if (dialog.RequestedReport is { } target) await ShowReportAsync(target);
+            else if (dialog.RequestedProfile) await ShowProfileAsync(post);
         }
+        finally { _postDialogOpen = false; }
+    }
+
+    private async Task ShowProfileAsync(TimelinePost post)
+    {
+        var dialog = new TimelineProfileDialog(post) { XamlRoot = XamlRoot };
+        App.GetService<AccentColorService>().ApplyToContentDialog(dialog);
+        await dialog.ShowAsync();
+    }
+
+    private async void Profile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_postDialogOpen || sender is not FrameworkElement { Tag: TimelinePost { CanViewProfile: true } post }) return;
+        _postDialogOpen = true;
+        try { await ShowProfileAsync(post); }
+        finally { _postDialogOpen = false; }
+    }
+
+    private async Task ShowReportAsync(TimelineReportTarget target)
+    {
+        var dialog = new TimelineReportDialog(target) { XamlRoot = XamlRoot };
+        App.GetService<AccentColorService>().ApplyToContentDialog(dialog);
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            ActionStatus.Title = "Report sent";
+            ActionStatus.Message = "Your report was sent to MyTelU for review.";
+            ActionStatus.Severity = InfoBarSeverity.Success;
+            ActionStatus.IsOpen = true;
+        }
+    }
+
+    private async void ReportPost_Click(object sender, RoutedEventArgs e)
+    {
+        if (_postDialogOpen || sender is not FrameworkElement { Tag: TimelinePost post }) return;
+        _postDialogOpen = true;
+        try { await ShowReportAsync(new(post.Id, false)); }
         finally { _postDialogOpen = false; }
     }
 

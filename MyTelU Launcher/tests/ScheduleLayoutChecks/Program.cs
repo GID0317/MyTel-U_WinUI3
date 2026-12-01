@@ -43,6 +43,14 @@ foreach (var from in layouts)
 
 var xaml = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "SchedulePage.xaml"));
 XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+var datesMenu = xaml.Descendants().Single(e => e.Name.LocalName == "MenuFlyoutSubItem" && (string?)e.Attribute("Text") == "Dates");
+Check(datesMenu.Attribute("IsChecked") == null && datesMenu.Descendants().Any(e => e.Name.LocalName == "FontIcon"),
+    "Schedule More menu has a Dates submenu with a calendar icon and no top-level checkbox");
+var dateOptions = datesMenu.Elements().Where(e => e.Name.LocalName == "RadioMenuFlyoutItem").ToArray();
+Check(dateOptions.Length == 2 && (string?)dateOptions[0].Attribute("Text") == "Show dates"
+    && (string?)dateOptions[1].Attribute("Text") == "Hide dates"
+    && dateOptions.All(e => (string?)e.Attribute("GroupName") == "ScheduleDateVisibility"),
+    "Dates submenu contains native mutually exclusive Show dates and Hide dates choices");
 var options = xaml.Descendants().Where(e => (string?)e.Attribute("GroupName") == "LayoutGroup").ToList();
 Check(options.Select(e => (string)e.Attribute("Text")!).SequenceEqual(new[] { "List", "Table", "Week", "Timeline" }),
     "View menu retains all existing modes and adds Week beside Table");

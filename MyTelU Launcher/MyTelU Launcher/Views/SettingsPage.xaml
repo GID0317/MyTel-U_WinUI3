@@ -132,17 +132,26 @@
                     <controls:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE895;" />
                     </controls:SettingsCard.HeaderIcon>
-                    <Button Content="Check for update" Click="CheckUpdateButton_Click"/>
+                    <Button x:Name="CheckUpdateButton" Click="CheckUpdateButton_Click" AutomationProperties.Name="Check for updates">
+                        <Grid MinWidth="132" MinHeight="20">
+                            <TextBlock x:Name="UpdateCheckLabel" Text="Check for updates" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <ProgressRing x:Name="UpdateCheckProgress" Width="16" Height="16" IsActive="False" Visibility="Collapsed"
+                                          AutomationProperties.Name="Checking for updates"/>
+                        </Grid>
+                    </Button>
                 </controls:SettingsCard>
 
-                <!-- InfoBar to display the update result when already up-to-date -->
+                <!-- Update check result -->
                 <InfoBar
                 x:Name="UpdateUptodateInfoBar"
                 IsOpen="True"
                 Visibility="Collapsed"
                 Severity="Success"
-                Message="You are already up-to-date"
-                IsClosable="False"/>
+                IsClosable="True">
+                    <InfoBar.ActionButton>
+                        <HyperlinkButton x:Name="UpdateReleaseButton" Content="View release" Visibility="Collapsed"/>
+                    </InfoBar.ActionButton>
+                </InfoBar>
 
                 <TextBlock FontWeight="SemiBold" Text="About" Margin="3,10,5,5"/>
 
@@ -183,9 +192,9 @@
                                 <HyperlinkButton Content="Windows SDK Build Tools 10.0.28000.2957" NavigateUri="https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.28000.2957"/>
                                 <HyperlinkButton Content="Windows Community Toolkit 8.2.251219" NavigateUri="https://github.com/CommunityToolkit/Windows"/>
                                 <HyperlinkButton Content="MVVM Toolkit 8.4.2" NavigateUri="https://github.com/CommunityToolkit/dotnet"/>
-                                <HyperlinkButton Content="Microsoft.Extensions Hosting / Dependency Injection 10.0.15" NavigateUri="https://github.com/dotnet/runtime"/>
-                                <HyperlinkButton Content="System.Drawing.Common / ProtectedData 10.0.15" NavigateUri="https://github.com/dotnet/runtime"/>
-                                <HyperlinkButton Content="Playwright for .NET 1.64.1 (Microsoft)" NavigateUri="https://github.com/microsoft/playwright-dotnet"/>
+                                <HyperlinkButton Content="Microsoft.Extensions Hosting / Dependency Injection 11.0.0" NavigateUri="https://github.com/dotnet/runtime"/>
+                                <HyperlinkButton Content="System.Drawing.Common 10.0.15 / ProtectedData 11.0.0" NavigateUri="https://github.com/dotnet/runtime"/>
+                                <HyperlinkButton Content="Playwright for .NET 1.65.1 (Microsoft)" NavigateUri="https://github.com/microsoft/playwright-dotnet"/>
                                 <HyperlinkButton Content="Html Agility Pack 1.13.1" NavigateUri="https://github.com/zzzprojects/html-agility-pack"/>
                                 <HyperlinkButton Content="XAML Behaviors 3.0.1 (Microsoft)" NavigateUri="https://github.com/microsoft/XamlBehaviors"/>
                                 <HyperlinkButton Content="ColorThief (CollapseLauncher)" NavigateUri="https://github.com/CollapseLauncher/ColorThief"/>

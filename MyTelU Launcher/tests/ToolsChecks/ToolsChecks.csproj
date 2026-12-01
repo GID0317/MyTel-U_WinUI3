@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <Compile Include="..\..\MyTelU Launcher\ViewModels\OpenCommunityToolsViewModel.cs" Link="OpenCommunityToolsViewModel.cs" />
+    <Compile Include="..\..\MyTelU Launcher\Models\ToolItem.cs" Link="ToolItem.cs" />
+    <Compile Include="..\..\MyTelU Launcher\Helpers\ToolsResetMessage.cs" Link="ToolsResetMessage.cs" />
+    <Compile Include="..\..\MyTelU Launcher\Contracts\Services\ILocalSettingsService.cs" Link="ILocalSettingsService.cs" />
+    <None Include="..\..\MyTelU Launcher\Views\ManageToolsDialog.xaml" Link="ManageToolsDialog.xaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -39,9 +39,12 @@
                     
                     <GridView x:Name="ToolsGridView"
                               ItemsSource="{x:Bind ViewModel.Tools, Mode=OneWay}"
+                              Background="Transparent" MinHeight="64"
                               CanReorderItems="True"
                               AllowDrop="True"
                               CanDragItems="True"
+                              DragItemsStarting="Tools_DragItemsStarting" DragItemsCompleted="Tools_DragItemsCompleted"
+                              DragOver="Tools_DragOver" Drop="Tools_Drop"
                               SelectionMode="None"
                               IsItemClickEnabled="False">
                         <GridView.ItemContainerStyle>
@@ -89,6 +92,11 @@
                                                             Tag="{x:Bind}">
                                                 <MenuFlyoutItem.Icon>
                                                     <FontIcon Glyph="&#xE74B;"/>
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem Text="Move to Community Tools" Click="MoveGroupButton_Click" Tag="{x:Bind}">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xE8AB;"/>
                                                 </MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
                                             <MenuFlyoutSeparator/>
@@ -180,6 +188,11 @@
                                                         <FontIcon Glyph="&#xE74B;"/>
                                                     </MenuFlyoutItem.Icon>
                                                 </MenuFlyoutItem>
+                                                <MenuFlyoutItem Text="Move to Community Tools" Click="MoveGroupButton_Click" Tag="{x:Bind}">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE8AB;"/>
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
                                                 <MenuFlyoutSeparator/>
                                                 <MenuFlyoutItem Text="Remove"
                                                                 Click="RemoveButton_Click"
@@ -210,9 +223,12 @@
                     
                     <GridView x:Name="CommunityToolsGridView"
                               ItemsSource="{x:Bind ViewModel.CommunityTools, Mode=OneWay}"
+                              Background="Transparent" MinHeight="64"
                               CanReorderItems="True"
                               AllowDrop="True"
                               CanDragItems="True"
+                              DragItemsStarting="Tools_DragItemsStarting" DragItemsCompleted="Tools_DragItemsCompleted"
+                              DragOver="Tools_DragOver" Drop="Tools_Drop"
                               SelectionMode="None"
                               IsItemClickEnabled="False">
                         <GridView.ItemContainerStyle>
@@ -260,6 +276,11 @@
                                                             Tag="{x:Bind}">
                                                 <MenuFlyoutItem.Icon>
                                                     <FontIcon Glyph="&#xE74B;"/>
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem Text="Move to Tools" Click="MoveGroupButton_Click" Tag="{x:Bind}">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xE8AB;"/>
                                                 </MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
                                             <MenuFlyoutSeparator/>
@@ -349,6 +370,11 @@
                                                                 Tag="{x:Bind}">
                                                     <MenuFlyoutItem.Icon>
                                                         <FontIcon Glyph="&#xE74B;"/>
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem Text="Move to Tools" Click="MoveGroupButton_Click" Tag="{x:Bind}">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE8AB;"/>
                                                     </MenuFlyoutItem.Icon>
                                                 </MenuFlyoutItem>
                                                 <MenuFlyoutSeparator/>

@@ -13,6 +13,15 @@
     </ContentDialog.Resources>
     <ScrollViewer MaxHeight="480" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
         <StackPanel Spacing="12">
+            <Button Click="Profile_Click" Style="{StaticResource SubtleButtonStyle}" HorizontalAlignment="Left"
+                    Visibility="{x:Bind Post.CanViewProfile, Converter={StaticResource BoolToVisibility}}"
+                    AutomationProperties.Name="View author profile" ToolTipService.ToolTip="View profile">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PersonPicture Width="28" Height="28" DisplayName="{x:Bind Post.Author}"
+                                   ProfilePicture="{x:Bind helpers:TimelineAvatar.Create(Post.Photo)}"/>
+                    <TextBlock Text="View profile" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
             <TextBlock Text="{x:Bind Post.Timestamp}" Style="{ThemeResource CaptionTextBlockStyle}"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             <TextBlock helpers:HyperlinkText.Text="{x:Bind Post.Content}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
@@ -40,6 +49,10 @@
                         <FontIcon Glyph="&#xE8BD;" FontSize="16"/>
                         <TextBlock Text="{x:Bind Post.CommentLabel, Mode=OneWay}" VerticalAlignment="Center"/>
                     </StackPanel>
+                </Button>
+                <Button Click="ReportPost_Click" Style="{StaticResource SubtleButtonStyle}"
+                        AutomationProperties.Name="Report post" ToolTipService.ToolTip="Report post">
+                    <FontIcon Glyph="&#xE7C1;" FontSize="16"/>
                 </Button>
             </StackPanel>
             <InfoBar x:Name="ActionError" IsOpen="False" Severity="Error"
@@ -77,6 +90,7 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <PersonPicture Width="28" Height="28" VerticalAlignment="Top" DisplayName="{x:Bind Author}"
                                            ProfilePicture="{x:Bind helpers:TimelineAvatar.Create(Photo)}"
@@ -88,6 +102,12 @@
                             <TextBlock helpers:HyperlinkText.Text="{x:Bind Content}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
                                        SelectionHighlightColor="{ThemeResource TextControlSelectionHighlightColor}"/>
                             </StackPanel>
+                            <Button Grid.Column="2" Tag="{x:Bind}" Click="ReportComment_Click"
+                                    VerticalAlignment="Top" Style="{StaticResource SubtleButtonStyle}"
+                                    Visibility="{x:Bind CanReport, Converter={StaticResource BoolToVisibility}}"
+                                    AutomationProperties.Name="Report comment" ToolTipService.ToolTip="Report comment">
+                                <FontIcon Glyph="&#xE7C1;" FontSize="14"/>
+                            </Button>
                         </Grid>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

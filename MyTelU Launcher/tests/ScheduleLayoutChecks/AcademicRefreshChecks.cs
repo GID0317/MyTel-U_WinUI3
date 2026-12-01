@@ -72,6 +72,36 @@ internal static class AcademicRefreshChecks
         Check(attendance.DataCalls == 2 && attendance.RequestedPeriod == "2627/1"
             && !attendanceVm.IsLoading && !attendanceVm.HasError,
             "Attendance dropdown rebuild preserves the selected period and fetches once");
+
+        var dateSettings = new DateSettingsFake();
+        var dateSchedule = new ScheduleFake { Courses = DateCourses() };
+        var dateVm = new ScheduleViewModel(dateSchedule, new LoginFake(() => { }), new ReminderFake(), dateSettings);
+        await dateVm.Initialization;
+        Check(dateVm.ShowScheduleDates && dateVm.Courses.All(c => c.HasWeekDate) && dateSettings.Writes == 0,
+            "Dates default to visible without writing a preference during initialization");
+        dateVm.SelectedDayItem = dateVm.AllDayItems.Single(d => d.Day.Equals("RABU", StringComparison.OrdinalIgnoreCase));
+        string selectedDay = dateVm.SelectedDay;
+        dateVm.SetWeekLayoutCommand.Execute(null);
+        int dataCalls = dateSchedule.DataCalls, metadataCalls = dateSchedule.MetadataCalls;
+        Check(!dateVm.AreScheduleDatesHidden, "Visible dates do not select the Hide dates option");
+        dateVm.HideDatesCommand.Execute(null);
+        Check(dateVm.AreScheduleDatesHidden, "Hide dates selects only the hidden state");
+        Check(dateVm.Courses.All(c => !c.HasWeekDate && c.DayDisplay == c.Day)
+            && dateVm.CoursesByDay.All(g => !g.HasWeekDate) && dateVm.AllDayItems.All(d => d.DisplayLabel == d.Day),
+            "Hiding dates updates List, Table, Week and Timeline day labels together");
+        Check(dateVm.SelectedDay == selectedDay && dateVm.IsWeekLayout, "Changing date visibility preserves the selected day and layout");
+        Check(dateSettings.Hidden && dateSettings.Writes == 1, "Date visibility is saved as a normal display preference");
+        Check(dateSchedule.DataCalls == dataCalls && dateSchedule.MetadataCalls == metadataCalls,
+            "Changing date visibility does not refresh schedule data or academic years");
+        var reloadedDates = new ScheduleViewModel(new ScheduleFake { Courses = DateCourses() }, new LoginFake(() => { }), new ReminderFake(), dateSettings);
+        await reloadedDates.Initialization;
+        Check(!reloadedDates.ShowScheduleDates && reloadedDates.Courses.All(c => !c.HasWeekDate), "Hidden dates remain hidden when a new page is created");
+        dateSchedule.NetworkAvailable = false;
+        dateVm.ShowDatesCommand.Execute(null);
+        Check(dateVm.Courses.All(c => c.HasWeekDate) && !dateSettings.Hidden && dateSettings.Writes == 2,
+            "Dates can be shown again without an internet connection");
+        Check(dateSchedule.DataCalls == dataCalls && dateSchedule.MetadataCalls == metadataCalls && dateVm.SelectedDay == selectedDay,
+            "Showing dates again preserves selection and still makes no academic request");
         Console.WriteLine($"Verified {_checks} academic refresh checks without reading or changing user data.");
     }
 
@@ -80,6 +110,31 @@ internal static class AcademicRefreshChecks
         new() { Value = "2526/2", Text = "Previous", YearCode = "2526", SemesterCode = "2" },
         new() { Value = "2627/1", Text = "Current", YearCode = "2627", SemesterCode = "1", IsSelected = true }
     ];
+
+    private static List<CourseItem> DateCourses() => [
+        new() { Day = "SENIN", Time = "08:30 - 10:30", TimeStart = "08:30", TimeEnd = "10:30", CourseCode = "EX1", CourseName = "Example" },
+        new() { Day = "RABU", Time = "10:30 - 12:30", TimeStart = "10:30", TimeEnd = "12:30", CourseCode = "EX2", CourseName = "Example two" }
+    ];
+
+    private sealed class DateSettingsFake : ILocalSettingsService
+    {
+        public bool Hidden { get; private set; }
+        public int Writes { get; private set; }
+        public Task<T?> ReadSettingAsync<T>(string key)
+        {
+            if (key != "HideScheduleDates" || typeof(T) != typeof(bool)) throw new InvalidOperationException("Unexpected preference read.");
+            return Task.FromResult((T?)(object)Hidden);
+        }
+        public Task SaveSettingAsync<T>(string key, T? value)
+        {
+            if (key != "HideScheduleDates" || value is not bool hidden) throw new InvalidOperationException("Unexpected preference write.");
+            Hidden = hidden;
+            Writes++;
+            return Task.CompletedTask;
+        }
+        public Task<T?> ReadProtectedSettingAsync<T>(string key) => throw new NotSupportedException();
+        public Task SaveProtectedSettingAsync<T>(string key, T? value) => throw new NotSupportedException();
+    }
 
     private sealed class LoginFake(Action signIn) : IBrowserLoginService
     {
@@ -106,6 +161,7 @@ internal static class AcademicRefreshChecks
 
     private sealed class ScheduleFake : IScheduleService
     {
+        public List<CourseItem> Courses { get; set; } = [];
         public bool Authenticated { get; set; } = true;
         public bool NetworkAvailable { get; set; } = true;
         public TaskCompletionSource? MetadataPause { get; set; }
@@ -131,7 +187,7 @@ internal static class AcademicRefreshChecks
         }
         public ScheduleResponse? GetCachedSchedule() => new()
         {
-            StudentId = "test", AcademicYear = $"{_year}/{_semester}", FetchTime = "cached", Courses = []
+            StudentId = "test", AcademicYear = $"{_year}/{_semester}", FetchTime = "cached", Courses = Courses
         };
         public Task<ScheduleResponse?> GetLiveScheduleAsync(CancellationToken ct)
         {

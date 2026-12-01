@@ -29,6 +29,8 @@ public partial class ScheduleViewModel : ObservableRecipient,
     private readonly IScheduleService      _scheduleService;
     private readonly IBrowserLoginService  _browserLoginService;
     private readonly IClassReminderService _classReminderService;
+    private readonly ILocalSettingsService? _localSettingsService;
+    private bool _datePreferenceLoaded;
     private readonly SemaphoreSlim _classReminderRescheduleSemaphore = new(1, 1);
     private readonly object _classReminderRescheduleGate = new();
     private CancellationTokenSource? _classReminderRescheduleCts;
@@ -50,6 +52,26 @@ public partial class ScheduleViewModel : ObservableRecipient,
 
     [ObservableProperty]
     public partial ScheduleResponse? Schedule { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AreScheduleDatesHidden))]
+    public partial bool ShowScheduleDates { get; set; } = true;
+
+    public bool AreScheduleDatesHidden => !ShowScheduleDates;
+
+    [RelayCommand]
+    private void ShowDates() => ShowScheduleDates = true;
+
+    [RelayCommand]
+    private void HideDates() => ShowScheduleDates = false;
+
+    partial void OnShowScheduleDatesChanged(bool value)
+    {
+        if (!_datePreferenceLoaded) return;
+        if (Schedule is { } schedule) PopulateScheduleData(schedule, displayOnly: true);
+        if (_localSettingsService != null)
+            _ = _localSettingsService.SaveSettingAsync(AppSettingKeys.HideScheduleDates, !value);
+    }
 
     [ObservableProperty]
     public partial bool NeedsLogin { get; set; }
@@ -420,11 +442,13 @@ public partial class ScheduleViewModel : ObservableRecipient,
     public ScheduleViewModel(
         IScheduleService scheduleService,
         IBrowserLoginService browserLoginService,
-        IClassReminderService classReminderService)
+        IClassReminderService classReminderService,
+        ILocalSettingsService? localSettingsService = null)
     {
         _scheduleService     = scheduleService;
         _browserLoginService = browserLoginService;
         _classReminderService = classReminderService;
+        _localSettingsService = localSettingsService;
 
         WeakReferenceMessenger.Default.Register<SessionCookiesSavedMessage>(this);
         WeakReferenceMessenger.Default.Register<BrowserLoginStateMessage>(this);
@@ -554,6 +578,12 @@ public partial class ScheduleViewModel : ObservableRecipient,
         NeedsLogin = false;
         try
         {
+            if (!_datePreferenceLoaded)
+            {
+                ShowScheduleDates = _localSettingsService == null
+                    || !await _localSettingsService.ReadSettingAsync<bool>(AppSettingKeys.HideScheduleDates);
+                _datePreferenceLoaded = true;
+            }
             await LoadAcademicYearsAsync();
             await LoadClassReminderStateAsync();
             await LoadScheduleAsync();
@@ -702,8 +732,9 @@ public partial class ScheduleViewModel : ObservableRecipient,
     }
 
     /// <summary>Populates all VM collections from a <see cref="ScheduleResponse"/>.</summary>
-    private void PopulateScheduleData(ScheduleResponse schedule)
+    private void PopulateScheduleData(ScheduleResponse schedule, bool displayOnly = false)
     {
+        var previousDay = SelectedDay;
         Courses.Clear();
         CoursesByDay.Clear();
         AvailableDays.Clear();
@@ -731,10 +762,15 @@ public partial class ScheduleViewModel : ObservableRecipient,
 
             // Badges only make sense for the active academic year.
         bool isCurrentAcademicYear = SelectedAcademicYear?.IsSelected == true;
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        string WeekDateFor(string day) => DayOrder.TryGetValue(day, out int index)
+            ? Helpers.ScheduleWeekDates.ForDay(index, today, isCurrentAcademicYear && ShowScheduleDates)?.ToString("dd MMM") ?? ""
+            : "";
         var nowTime = DateTime.Now.TimeOfDay;
         DayOrder.TryGetValue(DateTime.Now.DayOfWeek.ToString(), out var todayOrderIdx);
         foreach (var course in sorted)
         {
+            course.WeekDate = WeekDateFor(course.Day ?? "");
             if (!isCurrentAcademicYear)
             {
                 course.BadgeLabel = string.Empty;
@@ -765,7 +801,7 @@ public partial class ScheduleViewModel : ObservableRecipient,
 
         _allSorted = sorted;
         OnPropertyChanged(nameof(AllCourses));
-        _ = RescheduleClassRemindersAsync();
+        if (!displayOnly) _ = RescheduleClassRemindersAsync();
 
         var days = sorted
             .Select(c => c.Day ?? "")
@@ -791,6 +827,7 @@ public partial class ScheduleViewModel : ObservableRecipient,
             AllDayItems.Add(new DaySegmentItem
             {
                 Day        = cd,
+                WeekDate   = WeekDateFor(cd),
                 HasCourses = days.Contains(cd, StringComparer.OrdinalIgnoreCase)
             });
 
@@ -798,6 +835,7 @@ public partial class ScheduleViewModel : ObservableRecipient,
             CoursesByDay.Add(new DayGroup
             {
                 Day     = cd,
+                WeekDate = WeekDateFor(cd),
                 Courses = sorted
                     .Where(c => string.Equals(c.Day, cd, StringComparison.OrdinalIgnoreCase))
                     .ToList()
@@ -805,7 +843,8 @@ public partial class ScheduleViewModel : ObservableRecipient,
 
         var todayIdx = DayOrder.TryGetValue(DateTime.Now.DayOfWeek.ToString(), out var ti) ? ti : -1;
         var todayName = days.FirstOrDefault(d => DayOrder.TryGetValue(d, out var i) && i == todayIdx);
-        var targetDay = todayName ?? days.FirstOrDefault() ?? string.Empty;
+        var targetDay = displayOnly && days.Contains(previousDay, StringComparer.OrdinalIgnoreCase)
+            ? previousDay : todayName ?? days.FirstOrDefault() ?? string.Empty;
         SelectedDay = targetDay;
         SelectedDayItem = AllDayItems.FirstOrDefault(d =>
             string.Equals(d.Day, targetDay, StringComparison.OrdinalIgnoreCase));

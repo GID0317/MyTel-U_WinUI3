@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Xml.Linq;
 using Microsoft.Extensions.Options;
 using MyTelU_Launcher.Core.Services;
 using MyTelU_Launcher.Models;
@@ -23,6 +24,18 @@ void Check(bool condition, string name)
 
 try
 {
+    var host = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "AuthenticationHost.csproj"));
+    string? Property(string name) => host.Descendants(name).FirstOrDefault()?.Value;
+    Check(Property("TargetFramework") == "net10.0-windows", "authentication host does not bundle the unused Windows SDK projection");
+    Check(Property("PublishTrimmed") == "true" && Property("TrimMode") == "partial", "authentication host uses conservative framework trimming");
+    Check(Property("JsonSerializerIsReflectionEnabledByDefault") == "true"
+        && host.Descendants("TrimmerRootAssembly").Any(e => (string?)e.Attribute("Include") == "Microsoft.Playwright"),
+        "Playwright protocol types and reflection serialization are preserved");
+    Check(Property("SelfContained") == "true" && Property("PlaywrightPlatform") == "win-x64", "authentication remains portable with only the Windows driver");
+    Check(!host.Descendants("ProjectReference").Any(), "authentication helper shares JSON source without inheriting the WinUI Core project");
+    var launcher = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Launcher.csproj"));
+    Check(launcher.Descendants("_AuthenticationFiles").Any(e => ((string?)e.Attribute("Include"))?.Contains("net10.0-windows\\") == true),
+        "release packaging collects the smaller authentication output");
     var path = Path.Combine(scratch, "cache.dat");
     const string payload = "{\"student\":\"SYNTHETIC-PRIVATE-STUDENT\",\"url\":\"https://example.test\"}";
     SecureFileStore.Save(path, payload);

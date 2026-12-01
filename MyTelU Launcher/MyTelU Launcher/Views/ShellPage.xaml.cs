@@ -82,7 +82,6 @@ namespace MyTelU_Launcher.Views
             var cachedProfile = await Task.Run(App.GetService<MobileAcademicService>().GetCachedProfile);
             if (cachedProfile != null) DisplayAccount(cachedProfile);
 
-            // Optional: Trigger the update check on page load.
             await ViewModel.CheckForUpdatesAsync();
         }
 
@@ -256,7 +255,7 @@ namespace MyTelU_Launcher.Views
 
         private async void DownloadNowButton_Click(object sender, RoutedEventArgs e)
         {
-            var uri = new Uri("http://link.denesis.net/OR1CRDSK10");
+            var uri = ViewModel.UpdateReleaseUri;
             bool success = await Launcher.LaunchUriAsync(uri);
             if (!success)
             {

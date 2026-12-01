@@ -175,13 +175,13 @@
                     x:Name="UpdateAvailableInfoBar"
                     Visibility="{x:Bind ViewModel.IsUpdateAvailable, Converter={StaticResource BooleanToVisibilityConverter}, Mode=OneWay}"
                     Margin="10"
-                    IsOpen="True"
+                    IsOpen="{x:Bind ViewModel.IsUpdateAvailable, Mode=TwoWay}"
                     Severity="Warning"
-                    Title="New Update available!"
+                    Title="Update available"
                     Canvas.ZIndex="2"
-                    Message="A new update is available. We recommend updating to the latest version for an enhanced experience and new features.">
+                    Message="{x:Bind ViewModel.UpdateMessage, Mode=OneWay}">
                     <InfoBar.ActionButton>
-                        <Button Content="Download now" 
+                        <Button Content="View release"
                                 HorizontalAlignment="Right" 
                                 CornerRadius="5"
                                 Click="DownloadNowButton_Click"/>

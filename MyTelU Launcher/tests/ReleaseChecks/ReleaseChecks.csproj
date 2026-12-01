@@ -8,6 +8,8 @@
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="..\..\MyTelU.AuthenticationHost\MyTelU.AuthenticationHost.csproj" Link="AuthenticationHost.csproj" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\MyTelU Launcher\MyTelU Launcher.csproj" Link="Launcher.csproj" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="System.Drawing.Common" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" />

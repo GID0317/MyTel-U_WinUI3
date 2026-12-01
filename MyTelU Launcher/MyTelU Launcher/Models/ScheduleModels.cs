@@ -44,6 +44,9 @@ namespace MyTelU_Launcher.Models
 
         // ── Computed at display-time by the ViewModel (not persisted) ────────
         [JsonIgnore] public string BadgeLabel { get; set; } = string.Empty;
+        [JsonIgnore] public string WeekDate { get; set; } = string.Empty;
+        [JsonIgnore] public bool HasWeekDate => WeekDate.Length != 0;
+        [JsonIgnore] public string DayDisplay => HasWeekDate ? $"{Day}\n{WeekDate}" : Day;
         [JsonIgnore] public bool IsOngoing  => BadgeLabel == "ONGOING";
         [JsonIgnore] public bool IsUpcoming => BadgeLabel == "UPCOMING";
         [JsonIgnore] public bool IsFinished => BadgeLabel == "FINISHED";
@@ -100,6 +103,8 @@ namespace MyTelU_Launcher.Models
     public class DayGroup
     {
         public string Day { get; set; } = string.Empty;
+        public string WeekDate { get; set; } = string.Empty;
+        public bool HasWeekDate => WeekDate.Length != 0;
         public List<CourseItem> Courses { get; set; } = new();
         public bool HasNoCourses => Courses.Count == 0;
     }
@@ -132,6 +137,8 @@ namespace MyTelU_Launcher.Models
     public class DaySegmentItem
     {
         public string Day       { get; set; } = string.Empty;
+        public string WeekDate { get; set; } = string.Empty;
+        public string DisplayLabel => WeekDate.Length == 0 ? Day : $"{Day}\n{WeekDate}";
         public bool   HasCourses { get; set; }
     }
 }

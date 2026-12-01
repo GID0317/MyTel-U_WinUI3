@@ -25,6 +25,29 @@ public sealed partial class TimelinePostDialog : ContentDialog
     private string? _imageExtension;
 
     public TimelinePost Post { get; }
+    public TimelineReportTarget? RequestedReport { get; private set; }
+    public bool RequestedProfile { get; private set; }
+
+    private void Profile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_sendingComment || _liking || _openingImage || !Post.CanViewProfile) return;
+        RequestedProfile = true;
+        Hide();
+    }
+
+    private void ReportPost_Click(object sender, RoutedEventArgs e)
+    {
+        if (_sendingComment || _liking || _openingImage) return;
+        RequestedReport = new(Post.Id, false);
+        Hide();
+    }
+
+    private void ReportComment_Click(object sender, RoutedEventArgs e)
+    {
+        if (_sendingComment || _liking || _openingImage || sender is not FrameworkElement { Tag: TimelineComment { CanReport: true } comment }) return;
+        RequestedReport = new(comment.Id, true);
+        Hide();
+    }
 
     public TimelinePostDialog(TimelinePost post, Func<TimelinePost, Task> toggleLike)
     {
